@@ -1,0 +1,83 @@
+import java.io.*;
+import java.net.*;
+import java.time.*;
+
+// ----- Server Class -----
+class DaytimeServer {
+    private int port;
+
+    public DaytimeServer(int port) {
+        this.port = port;
+    }
+
+    public void startServer() throws IOException {
+        ServerSocket server = new ServerSocket(port);
+        System.out.println("Daytime TCP Server started on port " + port);
+
+        while (true) {
+            Socket client = server.accept();
+            System.out.println("Client connected: " + client.getInetAddress());
+            new Thread(new ClientHandler(client)).start();
+        }
+    }
+
+    // Inner class to handle client connections
+    private static class ClientHandler implements Runnable {
+        private Socket client;
+
+        public ClientHandler(Socket client) {
+            this.client = client;
+        }
+
+        @Override
+        public void run() {
+            try (PrintWriter out = new PrintWriter(client.getOutputStream(), true)) {
+                String dateTime = LocalDateTime.now().toString();
+                out.println("Current Date & Time: " + dateTime);
+                System.out.println("Sent to " + client.getInetAddress() + ": " + dateTime);
+            } catch (IOException e) {
+                System.err.println("Error handling client: " + e.getMessage());
+            } finally {
+                try {
+                    client.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+        }
+    }
+}
+
+// ----- Client Class -----
+class DaytimeClient {
+    private String host;
+    private int port;
+
+    public DaytimeClient(String host, int port) {
+        this.host = host;
+        this.port = port;
+    }
+
+    public void connect() {
+        try (Socket socket = new Socket(host, port);
+             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()))) {
+            String message = in.readLine();
+            System.out.println("Server Response: " + message);
+        } catch (IOException e) {
+            System.err.println("Client Error: " + e.getMessage());
+        }
+    }
+}
+
+// ----- Main Class (to run Server or Client) -----
+public class DaytimeTCPApp {
+    public static void main(String[] args) throws IOException {
+        if (args.length > 0 && args[0].equalsIgnoreCase("server")) {
+            DaytimeServer server = new DaytimeServer(9090);
+            server.startServer();
+        } else {
+            DaytimeClient client = new DaytimeClient("localhost", 9090);
+            client.connect();
+        }
+    }
+}
